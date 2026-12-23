@@ -18,10 +18,13 @@ import java.util.List;
  * here as the vanilla model pointing at Lootr's sprite: same geometry, same lid angle, same art.
  *
  * <p>Barrels and trophies are different: Lootr ships them as ordinary block models, which every
- * client can bake, so one tiny item definition per look is enough.
+ * client can bake, so one tiny item definition per look is enough. The decorated pot and the chest
+ * minecart are rebuilt as ordinary block models too: the pot model is written out with Lootr's
+ * geometry and sprites, and the minecart's two looks ride in a light blockstate.
  *
  * <p>Only sprites that are certainly in the atlas are named. Lootr's own atlas files list the
- * normal and trapped chest sprites but not the copper ones, so those are added here.
+ * normal and trapped chest sprites but not the copper ones, so those are added here. The block
+ * atlas also gets the sprite names the minecart chest and pot models use.
  */
 public final class LootrPack {
     private static final Gson GSON = new Gson();
@@ -57,6 +60,7 @@ public final class LootrPack {
     public static void write(ResourcePackBuilder builder) {
         builder.addData(CARRIER_SPRITE, BLANK);
         writeAtlas(builder, COPPER_SPRITES);
+        writeBlockAtlas(builder);
 
         var models = 0;
         for (var chest : LootrBlocks.CHESTS) {
@@ -86,6 +90,8 @@ public final class LootrPack {
 
         models += writeShulkers(builder);
         models += writeFrames(builder);
+        models += writeMinecarts(builder);
+        models += writePots(builder);
         models += VanillaExposedCopperChests.write(builder);
 
         LootrPolymerPatch.LOGGER.info("Generated {} Lootr container models for the Polymer pack", models);
@@ -111,6 +117,39 @@ public final class LootrPack {
         var atlas = new JsonObject();
         atlas.add("sources", sources);
         builder.addStringData("assets/minecraft/atlases/chests.json", GSON.toJson(atlas));
+    }
+
+    /**
+     * Adds the sprites the minecart chest and pot block models name to the block atlas.
+     *
+     * <p>The block models use ordinary block model textures, which the client looks up in the block
+     * atlas. The sprites themselves live in Lootr's own texture sheets, so each one is registered as
+     * a single-sprite source under the name the model uses.
+     */
+    private static void writeBlockAtlas(ResourcePackBuilder builder) {
+        var sources = new JsonArray();
+        blockAtlasSprite(sources, "lootr:entity/chest/normal",
+                "lootrpatch:block/chest_minecart_normal");
+        blockAtlasSprite(sources, "lootr:entity/chest/normal_opened",
+                "lootrpatch:block/chest_minecart_opened");
+        blockAtlasSprite(sources, "lootr:entity/pot/normal",
+                "lootrpatch:block/pot_normal");
+        blockAtlasSprite(sources, "lootr:entity/pot/normal_opened",
+                "lootrpatch:block/pot_open");
+        blockAtlasSprite(sources, "minecraft:entity/decorated_pot/decorated_pot_side",
+                "lootrpatch:block/pot_side");
+
+        var atlas = new JsonObject();
+        atlas.add("sources", sources);
+        builder.addStringData("assets/minecraft/atlases/blocks.json", GSON.toJson(atlas));
+    }
+
+    private static void blockAtlasSprite(JsonArray sources, String resource, String sprite) {
+        var source = new JsonObject();
+        source.addProperty("type", "minecraft:single");
+        source.addProperty("resource", resource);
+        source.addProperty("sprite", sprite);
+        sources.add(source);
     }
 
     /**
@@ -143,6 +182,59 @@ public final class LootrPack {
      * <p>The frame stays the client's: its own renderer draws the panel and the item in it exactly as
      * it does for any item frame. The pack only repaints the wood, so one model per look is enough.
      */
+    private static int writeMinecarts(ResourcePackBuilder builder) {
+        copy(builder, "assets/lootrpatch/models/block/chest_minecart_normal.json",
+                "assets/lootrpatch/models/block/chest_minecart_normal.json");
+        copy(builder, "assets/lootrpatch/models/block/chest_minecart_opened.json",
+                "assets/lootrpatch/models/block/chest_minecart_opened.json");
+        builder.addStringData("assets/minecraft/blockstates/light.json", GSON.toJson(lightBlockState()));
+        return 2;
+    }
+
+    /**
+     * The light block's blockstate: levels 0 and 1 draw the two Lootr chest minecart looks, and the
+     * other levels keep vanilla's light models. A light block is invisible in the world, so only a
+     * minecart's display block state reaches these two models.
+     */
+    private static JsonObject lightBlockState() {
+        var variants = new JsonObject();
+        for (int level = 0; level <= 15; level++) {
+            String model;
+            if (level == 0) {
+                model = LootrPolymerPatch.ASSETS + ":block/chest_minecart_normal";
+            } else if (level == 1) {
+                model = LootrPolymerPatch.ASSETS + ":block/chest_minecart_opened";
+            } else {
+                model = "minecraft:block/light_%02d".formatted(level);
+            }
+            var variant = new JsonObject();
+            variant.addProperty("model", model);
+            variants.add("level=" + level, variant);
+        }
+        var blockstate = new JsonObject();
+        blockstate.add("variants", variants);
+        return blockstate;
+    }
+
+    /** Writes the two pot models and their item definitions. @return models written */
+    private static int writePots(ResourcePackBuilder builder) {
+        copy(builder, "assets/lootrpatch/models/block/pot_normal.json",
+                "assets/lootrpatch/models/block/pot_normal.json");
+        copy(builder, "assets/lootrpatch/models/block/pot_open.json",
+                "assets/lootrpatch/models/block/pot_open.json");
+
+        builder.addStringData(
+                "assets/%s/items/%s.json".formatted(LootrPolymerPatch.ASSETS, PolyLootrPot.ITEM_MODEL),
+                GSON.toJson(blockModel(LootrPolymerPatch.ASSETS + ":block/pot_normal")));
+        builder.addStringData(
+                "assets/%s/items/pot_normal.json".formatted(LootrPolymerPatch.ASSETS),
+                GSON.toJson(blockModel(LootrPolymerPatch.ASSETS + ":block/pot_normal")));
+        builder.addStringData(
+                "assets/%s/items/pot_open.json".formatted(LootrPolymerPatch.ASSETS),
+                GSON.toJson(blockModel(LootrPolymerPatch.ASSETS + ":block/pot_open")));
+        return 2;
+    }
+
     private static int writeFrames(ResourcePackBuilder builder) {
         for (var looted : new boolean[]{false, true}) {
             var model = looted ? "frame_open" : "frame";
@@ -273,17 +365,17 @@ public final class LootrPack {
         return array;
     }
 
-    /** Copies one of Lootr's own files into the pack: only its bytes know the art. */
+    /** Copies one of the patch's or Lootr's own files into the pack: only its bytes know the art. */
     private static void copy(ResourcePackBuilder builder, String from, String to) {
         try (var stream = LootrPack.class.getResourceAsStream("/" + from)) {
             if (stream == null) {
                 LootrPolymerPatch.LOGGER.error(
-                        "Lootr's {} was not found on the classpath; the shulker box will have no art", from);
+                        "Resource {} was not found on the classpath; a container will have no art", from);
                 return;
             }
             builder.addData(to, stream.readAllBytes());
         } catch (IOException e) {
-            LootrPolymerPatch.LOGGER.error("Could not read Lootr's {}", from, e);
+            LootrPolymerPatch.LOGGER.error("Could not read resource {}", from, e);
         }
     }
 

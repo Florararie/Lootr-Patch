@@ -35,11 +35,11 @@ import org.jspecify.annotations.Nullable;
  * barrier collides as a full block and takes the click; the display entity brings geometry of its
  * own.
  *
- * <p>Unlike the pot, which is simply sent as a vanilla pot because vanilla's pot model takes no
- * texture, the shulker box's art does fit a vanilla model. Vanilla's shulker box model type takes a
- * sprite and an {@code openness}, so the pack generates one model per look and lid position pointing
- * at the copy of Lootr's sprite, and the lid rises and falls with Lootr's own opener count, one model
- * position per tick, the way a vanilla shulker box's lid does.
+ * <p>The shulker box's art fits a vanilla model: vanilla's shulker box model type takes a sprite
+ * and an {@code openness}, so the pack generates one model per look and lid position pointing at the
+ * copy of Lootr's sprite, and the lid rises and falls with Lootr's own opener count, one model
+ * position per tick, the way a vanilla shulker box's lid does. The decorated pot, whose geometry
+ * also comes from Lootr's renderer, uses its own display model in {@link PolyLootrPot}.
  */
 public record PolyLootrShulker(Block block) implements PolymerBlock, BlockWithElementHolder {
     @Override

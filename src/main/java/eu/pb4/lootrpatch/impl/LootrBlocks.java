@@ -20,8 +20,8 @@ import org.jspecify.annotations.Nullable;
  * The Lootr blocks this patch virtualises, found by id.
  *
  * <p>Everything is looked up by id rather than by class, so a Lootr version bump that keeps its
- * ids cannot break the patch; the only mod type it names is the block entity interface that says
- * whether a container has been looted.
+ * ids cannot break the patch; the only mod types it names are the block entity interface that says
+ * whether a container has been looted and the pot block entity whose wobble timer it copies.
  */
 public final class LootrBlocks {
     /**
@@ -77,7 +77,7 @@ public final class LootrBlocks {
         registerBarrel(virtualised);
         registerTrophy(virtualised);
         registerShulker(virtualised);
-        registerSimple(virtualised, "decorated_pot", Items.DECORATED_POT, "minecraft:decorated_pot");
+        registerPot(virtualised);
         registerSimple(virtualised, "suspicious_sand", Items.SUSPICIOUS_SAND, "minecraft:suspicious_sand");
         registerSimple(virtualised, "suspicious_gravel", Items.SUSPICIOUS_GRAVEL, "minecraft:suspicious_gravel");
 
@@ -142,14 +142,26 @@ public final class LootrBlocks {
         item("shulker_box", Items.PURPLE_SHULKER_BOX, PolyLootrShulker.model(false, 0));
     }
 
+    private static void registerPot(List<Block> virtualised) {
+        Block block = block("decorated_pot");
+        if (block == null) {
+            LootrPolymerPatch.LOGGER.error("Lootr has no block lootr:decorated_pot, skipping it");
+            return;
+        }
+
+        var poly = new PolyLootrPot(block);
+        PolymerBlock.registerOverlay(block, poly);
+        BlockWithElementHolder.registerOverlay(block, poly);
+        virtualised.add(block);
+        item("decorated_pot", Items.DECORATED_POT, PolyLootrPot.itemModel());
+    }
+
     /**
      * Blocks that are shown as their vanilla counterpart, with no display entity at all.
      *
      * <p>Lootr's brushables already reuse vanilla geometry and vanilla client behaviour, and their
      * only state is how far they have been brushed, so mapping the state across keeps the shape and
-     * the dust. Its pot is drawn by the client from its block state as well, so the vanilla pot keeps
-     * the shape, the facing and the water; only the art stays vanilla's. The container contents stay
-     * on the server.
+     * the dust. The container contents stay on the server.
      */
     private static void registerSimple(List<Block> virtualised, String path, Item base, String clientModel) {
         Block block = block(path);
